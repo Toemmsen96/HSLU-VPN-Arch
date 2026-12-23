@@ -5,3 +5,4 @@ pkg/
 *.sha256
 .claude/*
 *.deb
+*.zip

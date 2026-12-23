@@ -1,20 +1,20 @@
 # HSLU-VPN-arch
 PulseSecure / Ivanti Secure Access Client package build for HSLU VPN on Arch Linux
 
-## What changed in v0.0.2
+## What changed in v0.0.3
 
-- **Source changed from `.rpm` to `.deb`** — the installer from HSLU's download portal now only ships a `.deb` (Ubuntu/Debian) and `.rpm`; this package uses the `.deb`.
-- **No `.sha256` file needed** — checksum verification via a separate file was dropped.
-- **Arch compatibility shims** — the following Ubuntu 22.04 libraries are bundled in `/opt/pulsesecure/lib` to work around missing or incompatible versions on Arch:
-  - `libwebkit2gtk-4.0` / `libjavascriptcoregtk-4.0` — dropped from Arch; symlinking to `webkit2gtk-4.1` causes a fatal `libsoup2`/`libsoup3` conflict at runtime
-  - `libicu70` — ICU symbol versions differ between 70 and 78; cannot redirect
-  - `libxml2 2.9` — same issue with XML2 symbol versions vs Arch's 2.12
+- **Updated for Ivanti Secure Access Client 22.8R7** (b48847). Older installers are no longer supported.
+- **No more bundled Ubuntu libraries** — the client now uses `webkit2gtk-4.1` and `libsoup3`, which Arch ships.
+- **The `.zip` from the HSLU portal can be used directly**, without unpacking it first.
+- **Fixed the application menu entry**, which pointed to a file that does not exist.
+
+Thanks to [GitChuppy](https://github.com/GitChuppy) for the dependency fixes and for finding the renamed `pulseUI` ([#3](https://github.com/Toemmsen96/HSLU-VPN-Arch/pull/3)).
 
 ## Requirements
 
 The following packages are required:
 ```sh
-sudo pacman -S gcc-libs libgnome-keyring openssl curl dbus libbsd dmidecode gtkmm3 webkit2gtk-4.1 psmisc libsoup
+sudo pacman -S gcc-libs gnome-keyring openssl curl dbus libbsd dmidecode gtkmm3 webkit2gtk-4.1 psmisc libsoup3 nss
 ```
 
 If anything is missing, `makepkg` will tell you.
@@ -22,8 +22,8 @@ If anything is missing, `makepkg` will tell you.
 ## Installation
 
 1. Clone this repo
-2. Download the Linux **`.deb`** package for HSLU VPN Ivanti Secure Access from https://softwaredownload.hslu.ch
-3. Place the `.deb` file (e.g. `ps-pulse-linux-22.8r5-b41063-64bit-installer.deb`) into this repo folder
+2. Download the Linux package for HSLU VPN Ivanti Secure Access from https://softwaredownload.hslu.ch
+3. Place the `.zip` (e.g. `ps-pulse-linux-22.8r7-b48847-64bit-installer.zip`), or the `.deb` it contains, into this repo folder
 4. Run `makepkg -i`
 5. Install any missing dependencies and repeat
 
@@ -53,8 +53,6 @@ Required for the SAML login portal. On first login the GUI will prompt you to in
 sudo /opt/pulsesecure/bin/setup_cef.sh install
 ```
 
-If the installer reports a missing `shasum` utility, replace the two occurrences of `$SHASUM -a 256` in `setup_cef.sh` with `sha256sum`.
-
 Verify the CEF installation:
 ```sh
 sudo /opt/pulsesecure/bin/setup_cef.sh check_installed
@@ -70,21 +68,29 @@ sudo /opt/pulsesecure/bin/setup_cef.sh install
 ### Test the UI
 
 ```sh
-/opt/pulsesecure/bin/pulseUI.webkit41
+/opt/pulsesecure/bin/pulseUI
 ```
 
 > **Note:** `pulseUI` requires the `pulsesecure` service to be running, otherwise it will fail with DBus errors. Start the service first.
-> naming for `pulseUI.webkit41` may change in future versions. If not found, navigate to `/opt/pulsesecure/bin/` and choose an applicable `pulseUI`.
 
 ## Connect
 
-Open the **Pulse** application and add a new connection:
+Open the **Ivanti Secure Access Client** application and add a new connection:
 
-| Field | HSLU                 | PHLU                 |
-|-------|----------------------|----------------------|
-| Name  | HSLU                 | PHLU                 |
-| URL   | https://vpn.hslu.ch/ | https://vpn.phlu.ch/ |
+| Field | HSLU                 | PHLU                 | PHSZ                      |
+|-------|----------------------|----------------------|---------------------------|
+| Name  | HSLU                 | PHLU                 | PHSZ                      |
+| URL   | https://vpn.hslu.ch/ | https://vpn.phlu.ch/ | https://vpn.phsz.ch/2026/ |
 
 Click **Add**, then **Connect**. Enter your user ID, password, and confirm MFA.
 
 To disconnect, click **Disconnect** on the connection entry.
+
+### Login window does not appear
+
+If the connection aborts after "Checking Compliance", the CEF browser profile may still be locked from an earlier session. Remove the lock and try again:
+
+```sh
+killall cefSubProcess
+rm -f ~/.pulsesecure/cef/Singleton{Cookie,Lock,Socket}
+```
